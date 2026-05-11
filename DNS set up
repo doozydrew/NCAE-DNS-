@@ -1,0 +1,109 @@
+#!/bin/bash
+
+team=3
+
+read -p "Host Name: " name
+read -p "Ip: " ip
+read -p "Serial: " serial
+
+cp -rp /etc/bind /root/bind_backup.d
+cp -rp /etc/named.conf /root/named.conf.bak
+
+if [ ! -d /etc/bind/zones ]; then
+        mkdir /etc/bind/zones
+fi
+
+cp /etc/bind/db.empty /etc/bind/zones/forward.ncaecybergames.org
+cp /etc/bind/db.empty /etc/bind/zones/reverse.ncaecybergames.org
+cp /etc/bind/db.empty /etc/bind/zones/forward.team.net
+cp /etc/bind/db.empty /etc/bind/zones/reverse.team.net
+
+cat << done > /etc/named.conf
+zone "team3.ncaecybergames.org" IN {
+        type master;
+        file "/etc/bind/zones/forward.ncaecybergames.org";
+};
+
+zone "18.172.in-addr.arpa" IN {
+        type master;
+        file "/etc/bind/zones/reverse.ncaecybergames.org";
+};
+
+zone "team3.net" IN {
+        type master;
+        file "/etc/bind/zones/forward.team.net";
+};
+
+zone "3.168.192.in-addr.arpa" IN {
+        type master;
+        file "/etc/bind/zones/reverse.team.net";
+};
+done
+
+cat << done > /etc/bind/zones/forward.ncaecybergames.org
+\$TTL    86400
+@       IN      SOA     team3.ncaecybergames.org. root.team3.ncaecybergames.org. (
+                              $serial
+                         604800
+                          86400
+                        2419200
+                          86400 )
+;
+@       IN      NS      $name.team3.ncaecybergames.org.
+$name   IN      A       $ip
+ns1     IN      A       172.18.13.3
+www     IN      A       172.18.13.3
+files   IN      A       172.18.14.3
+shell   IN      A       172.18.14.3
+done
+
+cat << done > /etc/bind/zones/reverse.ncaecybergames.org
+\$TTL    86400
+@       IN      SOA     team3.ncaecybergames.org. root.team3.ncaecybergames.org. (
+                              $serial
+                         604800
+                          86400
+                        2419200
+                          86400 )
+;
+@       IN      NS      $name.team3.ncaecybergames.org.
+3.13    IN      PTR     ns1.team3.ncaecybergames.org.
+3.13    IN      PTR     www.team3.ncaecybergames.org.
+3.14    IN      PTR     files.team3.ncaecybergames.org.
+3.14    IN      PTR     shell.team3.ncaecybergames.org.
+done
+
+cat << done > /etc/bind/zones/forward.team.net
+\$TTL    86400
+@       IN      SOA     team3.net. root.team3.net. (
+                              $serial
+                         604800
+                          86400
+                        2419200
+                          86400 )
+;
+@       IN      NS      $name.team3.net.
+$name   IN      A       $ip
+ns1     IN      A       192.168.3.12
+www     IN      A       192.168.3.5
+db1     IN      A       192.168.3.7
+done
+
+cat << done > /etc/bind/zones/reverse.team.net
+\$TTL    86400
+@       IN      SOA     team3.net. root.team3.net. (
+                              $serial
+                         604800
+                          86400
+                        2419200
+                          86400 )
+;
+@       IN      NS      $name.team3.net.
+12      IN      PTR     ns1.team3.net.
+7       IN      PTR     db1.team3.net.
+5       IN      PTR     www.team3.net.
+done
+
+chown -R named:named /etc/bind
+systemctl restart named
+systemctl status named
